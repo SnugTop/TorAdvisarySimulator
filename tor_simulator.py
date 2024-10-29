@@ -1,5 +1,6 @@
 import random
 import matplotlib.pyplot as plt
+from statistics import median
 
 # Global relay dictionary for easy lookup
 relay_dict = {}
@@ -10,136 +11,130 @@ class Relay:
         self.actual_bandwidth = actual_bandwidth
         self.role = role  # 'entry', 'middle', 'exit'
         self.is_malicious = is_malicious
-        # Malicious relays over-report their bandwidth
-        self.reported_bandwidth = actual_bandwidth * 2 if is_malicious else actual_bandwidth
+        # Initially, perceived bandwidth is the same as actual
+        self.reported_bandwidth = actual_bandwidth
 
 class Client:
-    def __init__(self, client_id):
+    def __init__(self, client_id, target_relays, is_malicious=False):
         self.id = client_id
+        self.is_malicious = is_malicious
+        self.target_relays = target_relays
+
+    def select_circuit(self, authority, relay_dict):
+        circuit = []
+        for role in ['entry', 'middle', 'exit']:
+            total_bandwidth = sum(authority.perceived_bandwidths[role].values())
+            relay_probabilities = {
+                relay_id: bw / total_bandwidth for relay_id, bw in authority.perceived_bandwidths[role].items()
+            }
+            relay_id = random.choices(
+                population=list(relay_probabilities.keys()),
+                weights=list(relay_probabilities.values()),
+                k=1
+            )[0]
+            relay = relay_dict[relay_id]
+            circuit.append(relay)
+        return circuit
 
     def measure_bandwidth(self, circuit):
-        # The bandwidth is constrained by the slowest relay in the circuit
         actual_bandwidths = [relay.actual_bandwidth for relay in circuit]
-        # Simulate measuring the actual bandwidth (could add noise if desired)
-        return min(actual_bandwidths)
+        return median(actual_bandwidths)
 
-    def report_bandwidth(self, circuit):
-        measured_bandwidth = self.measure_bandwidth(circuit)
-        # Report measured bandwidths for each relay in the circuit
-        return [{'relay_id': relay.id, 'measured_bandwidth': measured_bandwidth} for relay in circuit]
+    def report_bandwidth(self, circuit, measured_bandwidth):
+        reports = []
+        for relay in circuit:
+            if self.is_malicious and relay.id in self.target_relays:
+                reported_bw = measured_bandwidth + 20
+            else:
+                reported_bw = measured_bandwidth
+            reports.append({'relay_id': relay.id, 'reported_bandwidth': reported_bw})
+        return reports
 
 class BandwidthAuthority:
     def __init__(self, relays):
-        # Start with relays' reported bandwidths, categorized by role
         self.perceived_bandwidths = {
             role: {relay.id: relay.reported_bandwidth for relay in relays if relay.role == role}
             for role in ['entry', 'middle', 'exit']
         }
 
-    def assign_clients(self, clients):
-        assignments = {}
-        for client in clients:
-            circuit = []
-            for role in ['entry', 'middle', 'exit']:
-                total_bandwidth = sum(self.perceived_bandwidths[role].values())
-                relay_probabilities = {
-                    relay_id: bw / total_bandwidth for relay_id, bw in self.perceived_bandwidths[role].items()
-                }
-                relay_id = random.choices(
-                    population=list(relay_probabilities.keys()),
-                    weights=list(relay_probabilities.values()),
-                    k=1
-                )[0]
-                relay = relay_dict[relay_id]
-                circuit.append(relay)
-            assignments[client.id] = circuit
-        return assignments
-
     def update_bandwidths(self, client_reports):
-        # Aggregate reports for each relay
-        for report_set in client_reports:
-            for report in report_set:
-                relay_id = report['relay_id']
-                measured_bw = report['measured_bandwidth']
-                # Find the role of the relay
-                for role in ['entry', 'middle', 'exit']:
-                    if relay_id in self.perceived_bandwidths[role]:
-                        # Update perceived bandwidth (simple averaging)
-                        self.perceived_bandwidths[role][relay_id] = (
-                            self.perceived_bandwidths[role][relay_id] + measured_bw
-                        ) / 2
-                        break
+        relay_reports = {}
+        for report in client_reports:
+            relay_id = report['relay_id']
+            reported_bw = report['reported_bandwidth']
+            if relay_id not in relay_reports:
+                relay_reports[relay_id] = []
+            relay_reports[relay_id].append(reported_bw)
 
-def simulate_network(num_relays_per_role, num_malicious_relays, num_clients, time_steps):
-    # Initialize relays
+        for relay_id, reports in relay_reports.items():
+            average_reported_bw = sum(reports) / len(reports)
+            relay = relay_dict[relay_id]
+            role = relay.role
+            self.perceived_bandwidths[role][relay_id] = average_reported_bw
+
+def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_clients, malicious_client_fraction, time_steps):
     relays = []
-    roles = ['entry', 'middle', 'exit']
     relay_id = 0
-    malicious_relays_assigned = 0
+    roles = [('entry', num_guard_relays), ('middle', num_middle_relays), ('exit', num_exit_relays)]
+    global relay_dict
+    relay_dict = {}
 
-    for role in roles:
-        for _ in range(num_relays_per_role):
+    # Set up relays, picking one or two specific relays as the targets for malicious manipulation
+    target_relays = set()
+    for role, num_relays in roles:
+        for _ in range(num_relays):
             is_malicious = False
-            if malicious_relays_assigned < num_malicious_relays:
-                is_malicious = True
-                malicious_relays_assigned += 1
-
-            if not is_malicious:
-                actual_bw = random.uniform(80, 100)  # Higher bandwidth for truthful relays
-            else:
-                actual_bw = random.uniform(10, 30)   # Lower bandwidth for malicious relays
-
+            actual_bw = random.uniform(80, 100)
             relay = Relay(relay_id=relay_id, actual_bandwidth=actual_bw, role=role, is_malicious=is_malicious)
             relays.append(relay)
-            relay_dict[relay_id] = relay  # Add to global relay_dict for easy access
+            relay_dict[relay_id] = relay
             relay_id += 1
 
-    # Initialize clients
-    clients = [Client(client_id=i) for i in range(num_clients)]
+    # Randomly choose 1-2 relays to be targets for bandwidth manipulation
+    target_relays = random.sample(list(relay_dict.keys()), 2)
 
-    # Initialize bandwidth authority
+    # Initialize clients, marking a fraction as malicious
+    clients = []
+    num_malicious_clients = int(num_clients * malicious_client_fraction)
+    for i in range(num_clients):
+        is_malicious = i < num_malicious_clients
+        client = Client(client_id=i, target_relays=target_relays, is_malicious=is_malicious)
+        clients.append(client)
+
     authority = BandwidthAuthority(relays)
-
-    # Data for plotting
-    relay_bandwidth_over_time = {relay.id: [] for relay in relays}
+    bandwidth_over_time = {relay.id: [] for relay in relays}
 
     for t in range(time_steps):
-        # Assign clients to circuits
-        assignments = authority.assign_clients(clients)
-
-        # Clients measure and report bandwidths
         client_reports = []
         for client in clients:
-            circuit = assignments[client.id]
-            report = client.report_bandwidth(circuit)
-            client_reports.append(report)
+            circuit = client.select_circuit(authority, relay_dict)
+            measured_bandwidth = client.measure_bandwidth(circuit)
+            reports = client.report_bandwidth(circuit, measured_bandwidth)
+            client_reports.extend(reports)
 
-        # Authority updates perceived bandwidths
         authority.update_bandwidths(client_reports)
 
-        # Record bandwidths
-        for role in ['entry', 'middle', 'exit']:
-            for relay_id in authority.perceived_bandwidths[role]:
-                relay_bandwidth_over_time[relay_id].append(authority.perceived_bandwidths[role][relay_id])
+        # Record perceived bandwidths for each relay at this timestep
+        for relay in relays:
+            bandwidth_over_time[relay.id].append(authority.perceived_bandwidths[relay.role][relay.id])
 
-    # Plot the results
+    # Plotting perceived bandwidth changes over time for target and some non-target relays
     plt.figure(figsize=(12, 6))
-    for relay in relays:
-        times = range(time_steps)
-        bandwidths = relay_bandwidth_over_time[relay.id]
-        label = f"Relay {relay.id} ({relay.role}, {'Malicious' if relay.is_malicious else 'Truthful'})"
-        plt.plot(times, bandwidths, label=label)
-
+    for relay_id, bandwidths in bandwidth_over_time.items():
+        if relay_id in target_relays or random.random() < 0.2:  # Plot target relays and a few others for context
+            plt.plot(range(time_steps), bandwidths, label=f'Relay {relay_id}')
     plt.xlabel('Time Steps')
     plt.ylabel('Perceived Bandwidth')
-    plt.title('Relay Bandwidth Over Time')
+    plt.title('Relay Perceived Bandwidth Fluctuations Over Time (Targeted Manipulation)')
     plt.legend()
     plt.show()
 
-# Run the simulation
+# Run the simulation with the updated logic
 simulate_network(
-    num_relays_per_role=100,    # Number of relays per role (entry, middle, exit)
-    num_malicious_relays=12,   # Total number of malicious relays across all roles
-    num_clients=1000,          # Number of clients
-    time_steps=20             # Number of time steps to simulate
+    num_guard_relays=5,
+    num_middle_relays=5,
+    num_exit_relays=5,
+    num_clients=100,
+    malicious_client_fraction=0.1,
+    time_steps=200
 )
