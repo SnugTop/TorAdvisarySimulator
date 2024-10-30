@@ -191,22 +191,29 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
             bandwidth_over_time[relay.id].append(authority.perceived_bandwidths[relay.role][relay.id])
 
     # Plotting perceived bandwidth changes over time for target and some non-target relays
-    plt.figure(figsize=(12, 6))
+    plt.figure(figsize=(24, 20))
+
+# Plot the targeted relay with a distinct color and style
     for relay_id, bandwidths in bandwidth_over_time.items():
-        if relay_id in target_relays or random.random() < 0.2:  # Plot target relays and a few others for context
-            plt.plot(range(time_steps), bandwidths, label=f'Relay {relay_id}')
+        if relay_id in target_relays:
+        # Plot targeted relays in red with a thicker line and explicit label
+         plt.plot(range(time_steps), bandwidths, label=f'Targeted Relay {relay_id}', linewidth=3, color="red")
+        elif random.random() < 0.1:  # Plot a subset of non-targeted relays for context
+            plt.plot(range(time_steps), bandwidths, label=f'Relay {relay_id}', linewidth=1, color="blue")
+
     plt.xlabel('Time Steps')
     plt.ylabel('Perceived Bandwidth')
     plt.title('Relay Perceived Bandwidth Fluctuations Over Time (Targeted Manipulation)')
     plt.legend()
     plt.show()
 
+
 # Run the simulation with the updated logic
 simulate_network(
-    num_guard_relays=6,
-    num_middle_relays=6,
-    num_exit_relays=6,
-    num_clients=1000,
+    num_guard_relays=5,
+    num_middle_relays=5,
+    num_exit_relays=5,
+    num_clients=100,
     malicious_client_fraction=0.1,
-    time_steps=2000
+    time_steps=200
 )
