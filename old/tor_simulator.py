@@ -163,7 +163,7 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
             relay_id += 1
 
     # Randomly choose 1-2 relays to be targets for bandwidth manipulation
-    target_relays = random.sample(list(relay_dict.keys()), 2)
+    target_relays = random.sample(list(relay_dict.keys()), 1)
 
     # Initialize clients, marking a fraction as malicious
     clients = []
