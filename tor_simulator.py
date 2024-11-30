@@ -251,13 +251,14 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     plt.tight_layout()
     plt.show()
 
-malicious_behavior_mode = 'bad_mouth'
+# Set the malicious behavior here: 'over_report', 'bad_mouth', or 'random'
+malicious_behavior_mode = 'over_report'  # Change this to 'over_report', 'bad_mouth', or 'random' as needed
 simulate_network(
     num_guard_relays=5,
     num_middle_relays=5,
     num_exit_relays=5,
     num_clients=100,
-    malicious_client_fraction=0.5,
+    malicious_client_fraction=0.6,
     time_steps=200,
     malicious_behavior=malicious_behavior_mode
 )
