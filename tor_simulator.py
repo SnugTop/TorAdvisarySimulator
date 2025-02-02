@@ -273,7 +273,8 @@ simulate_network(
     num_middle_relays=6,
     num_exit_relays=6,
     num_clients=100,
-    malicious_client_fraction=0.9,
+    malicious_client_fraction=0.01,
     time_steps=200,
     malicious_behavior=malicious_behavior_mode
 )
+
