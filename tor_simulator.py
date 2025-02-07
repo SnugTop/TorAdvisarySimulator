@@ -199,6 +199,8 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
 
     total_circuits = 0
     circuits_with_both_malicious_relays = 0
+    # New code: Initialize list to track percentage over time
+    percentage_over_time = []
 
     for t in range(time_steps):
         client_reports = []
@@ -215,6 +217,9 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
         authority.update_bandwidths(client_reports)
         for relay in relays:
             bandwidth_over_time[relay.id].append(authority.perceived_bandwidths[relay.id])
+        # New code: Record the current percentage of circuits with both targeted relays
+        current_percent = (circuits_with_both_malicious_relays / total_circuits) * 100 if total_circuits > 0 else 0
+        percentage_over_time.append(current_percent)
 
     percent_circuits_with_both_malicious_relays = (circuits_with_both_malicious_relays / total_circuits) * 100 if total_circuits > 0 else 0
 
@@ -251,14 +256,25 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     plt.tight_layout()
     plt.show()
 
+    # New code: Plot percentage of flows through both targeted relays
+    plt.figure(figsize=(14, 8))
+    plt.plot(range(time_steps), percentage_over_time, label='Percentage of Circuits with Both Targeted Relays', linewidth=2, color="blue")
+    plt.xlabel('Time Steps')
+    plt.ylabel('Percentage of Circuits with Both Targeted Relays (%)')
+    plt.title('Percentage of Circuits Passing Through Both Targeted Relays Over Time')
+    plt.legend()
+    plt.grid(True)
+    plt.show()
+
 # Set the malicious behavior here: 'over_report', 'bad_mouth', or 'random'
 malicious_behavior_mode = 'over_report'  # Change this to 'over_report', 'bad_mouth', or 'random' as needed
 simulate_network(
-    num_guard_relays=5,
-    num_middle_relays=5,
-    num_exit_relays=5,
-    num_clients=100,
-    malicious_client_fraction=0.6,
+    num_guard_relays=30,
+    num_middle_relays=30,
+    num_exit_relays=30,
+    num_clients=1000,
+    malicious_client_fraction=0.70,
     time_steps=200,
     malicious_behavior=malicious_behavior_mode
 )
+
