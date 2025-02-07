@@ -10,6 +10,7 @@ relay_dict = {}
 class Relay:
     """
     Represents a relay in the network with specific characteristics.
+    All bandwidth values are now in Mbps.
     """
     def __init__(self, relay_id, actual_bandwidth, role, is_malicious=False):
         """
@@ -17,18 +18,18 @@ class Relay:
 
         Parameters:
         - relay_id (int): Unique identifier for the relay.
-        - actual_bandwidth (float): The true bandwidth capacity of the relay.
+        - actual_bandwidth (float): The true bandwidth capacity of the relay (in Mbps).
         - role (str): The role of the relay in the network ('guard', 'middle', 'exit', or 'guard_exit').
         - is_malicious (bool, optional): Indicates if the relay is malicious. Defaults to False.
 
         Attributes:
-        - reported_bandwidth (float): The bandwidth advertised by the relay, slightly varied from the actual bandwidth.
+        - reported_bandwidth (float): The bandwidth advertised by the relay, slightly varied from the actual bandwidth (in Mbps).
         """
         self.id = relay_id
-        self.actual_bandwidth = actual_bandwidth
+        self.actual_bandwidth = actual_bandwidth  # in Mbps
         self.role = role
         self.is_malicious = is_malicious
-        self.reported_bandwidth = actual_bandwidth * random.uniform(0.8, 1.2)
+        self.reported_bandwidth = actual_bandwidth * random.uniform(0.8, 1.2)  # in Mbps
 
 class Client:
     """
@@ -82,6 +83,7 @@ class Client:
     def measure_bandwidth(self, circuit):
         """
         Measures the bandwidth of the selected circuit by finding the bottleneck bandwidth.
+        (All values in Mbps.)
         """
         actual_bandwidths = [relay.actual_bandwidth for relay in circuit]
         return min(actual_bandwidths)
@@ -89,6 +91,7 @@ class Client:
     def report_bandwidth(self, circuit, measured_bandwidth):
         """
         Generates bandwidth reports for each relay in the circuit, potentially manipulating the reports if the client is malicious.
+        (All bandwidths in Mbps.)
         """
         reports = []
         max_bandwidth_in_circuit = max([relay.actual_bandwidth for relay in circuit])
@@ -111,6 +114,7 @@ class Client:
 class BandwidthAuthority:
     """
     Manages relay perceived bandwidths based on recent client reports.
+    (All bandwidths are in Mbps.)
     """
     def __init__(self, relays):
         self.relay_reports = {relay.id: [] for relay in relays}
@@ -152,6 +156,7 @@ def track_and_save_simulation_results(simulation_data, csv_file="simulation_resu
 def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_clients, malicious_client_fraction, time_steps, malicious_behavior='random'):
     """
     Simulates the network operation over a specified number of time steps.
+    All bandwidth values throughout the simulation are in Mbps.
     """
     relays = []
     relay_id = 0
@@ -163,16 +168,17 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     global relay_dict
     relay_dict = {}
 
+    # Create relays for each role using the global relay bandwidth range parameters (in Mbps)
     for role, num_relays in roles:
         for _ in range(num_relays):
-            actual_bw = random.uniform(80, 100)
+            actual_bw = random.uniform(RELAY_BW_MIN, RELAY_BW_MAX)  # in Mbps
             relay = Relay(relay_id=relay_id, actual_bandwidth=actual_bw, role=role)
             relays.append(relay)
             relay_dict[relay_id] = relay
             relay_id += 1
 
     for _ in range(num_guard_exit_relays):
-        actual_bw = random.uniform(80, 100)
+        actual_bw = random.uniform(RELAY_BW_MIN, RELAY_BW_MAX)  # in Mbps
         relay = Relay(relay_id=relay_id, actual_bandwidth=actual_bw, role='guard_exit')
         relays.append(relay)
         relay_dict[relay_id] = relay
@@ -180,12 +186,21 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
 
     guard_relays = [relay.id for relay in relays if relay.role in ['guard', 'guard_exit']]
     exit_relays = [relay.id for relay in relays if relay.role in ['exit', 'guard_exit']]
-    target_guard_relay = random.choice(guard_relays)
-    target_exit_relay = random.choice(exit_relays)
-    target_relays = [target_guard_relay, target_exit_relay]
+    
+    # Select target relays based on global configuration.
+    # If more than one target is desired, we randomly sample the specified number.
+    if NUM_TARGET_GUARD_RELAYS > len(guard_relays):
+        target_guard_relays = guard_relays
+    else:
+        target_guard_relays = random.sample(guard_relays, NUM_TARGET_GUARD_RELAYS)
+    if NUM_TARGET_EXIT_RELAYS > len(exit_relays):
+        target_exit_relays = exit_relays
+    else:
+        target_exit_relays = random.sample(exit_relays, NUM_TARGET_EXIT_RELAYS)
+    target_relays = target_guard_relays + target_exit_relays
 
-    print(f"Target Guard Relay ID: {target_guard_relay}")
-    print(f"Target Exit Relay ID: {target_exit_relay}")
+    print(f"Target Guard Relay IDs: {target_guard_relays}")
+    print(f"Target Exit Relay IDs: {target_exit_relays}")
 
     clients = []
     num_malicious_clients = int(num_clients * malicious_client_fraction)
@@ -199,7 +214,7 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
 
     total_circuits = 0
     circuits_with_both_malicious_relays = 0
-    # New code: Initialize list to track percentage over time
+    # Initialize list to track percentage over time
     percentage_over_time = []
 
     for t in range(time_steps):
@@ -211,13 +226,14 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
             client_reports.extend(reports)
             total_circuits += 1
             circuit_relay_ids = [relay.id for relay in circuit]
-            if target_guard_relay in circuit_relay_ids and target_exit_relay in circuit_relay_ids:
+            # Check if the circuit contains at least one targeted guard relay and one targeted exit relay
+            if any(r in circuit_relay_ids for r in target_guard_relays) and any(r in circuit_relay_ids for r in target_exit_relays):
                 circuits_with_both_malicious_relays += 1
 
         authority.update_bandwidths(client_reports)
         for relay in relays:
             bandwidth_over_time[relay.id].append(authority.perceived_bandwidths[relay.id])
-        # New code: Record the current percentage of circuits with both targeted relays
+        # Record the current percentage of circuits with both targeted relays
         current_percent = (circuits_with_both_malicious_relays / total_circuits) * 100 if total_circuits > 0 else 0
         percentage_over_time.append(current_percent)
 
@@ -236,27 +252,28 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     track_and_save_simulation_results(simulation_data)
 
     plt.figure(figsize=(14, 8))
-    target_guard_bandwidth_kb = [bw / 1_000 for bw in bandwidth_over_time[target_guard_relay]]
-    target_exit_bandwidth_kb = [bw / 1_000 for bw in bandwidth_over_time[target_exit_relay]]
-    plt.plot(range(time_steps), target_guard_bandwidth_kb, label=f'Target Guard Relay {target_guard_relay} (kB)', linewidth=2, color="red")
-    plt.plot(range(time_steps), target_exit_bandwidth_kb, label=f'Target Exit Relay {target_exit_relay} (kB)', linewidth=2, color="orange")
+    # For plotting, we display the bandwidth history of the first targeted guard and exit relay.
+    plt.plot(range(time_steps), [bandwidth_over_time[target_guard_relays[0]][t] for t in range(time_steps)],
+             label=f'Target Guard Relay {target_guard_relays[0]} (Mbps)', linewidth=2, color="red")
+    plt.plot(range(time_steps), [bandwidth_over_time[target_exit_relays[0]][t] for t in range(time_steps)],
+             label=f'Target Exit Relay {target_exit_relays[0]} (Mbps)', linewidth=2, color="orange")
 
     non_target_relays = [relay.id for relay in relays if relay.id not in target_relays]
     selected_non_target_relays = random.sample(non_target_relays, min(3, len(non_target_relays)))
     colors = ['blue', 'green', 'purple']
     for idx, relay_id in enumerate(selected_non_target_relays):
-        relay_bandwidth_kb = [bw / 1_000 for bw in bandwidth_over_time[relay_id]]
-        plt.plot(range(time_steps), relay_bandwidth_kb, label=f'Relay {relay_id} (kB)', linewidth=1, color=colors[idx % len(colors)])
+        relay_bandwidth = [bw for bw in bandwidth_over_time[relay_id]]
+        plt.plot(range(time_steps), relay_bandwidth, label=f'Relay {relay_id} (Mbps)', linewidth=1, color=colors[idx % len(colors)])
 
     plt.xlabel('Time Steps')
-    plt.ylabel('Perceived Bandwidth (kB)')
+    plt.ylabel('Perceived Bandwidth (Mbps)')
     plt.title(f'Relay Perceived Bandwidth Over Time ({malicious_behavior.capitalize()} Attack)')
     plt.legend()
     plt.grid(True)
     plt.tight_layout()
     plt.show()
 
-    # New code: Plot percentage of flows through both targeted relays
+    # Plot percentage of circuits that passed through both targeted relays over time
     plt.figure(figsize=(14, 8))
     plt.plot(range(time_steps), percentage_over_time, label='Percentage of Circuits with Both Targeted Relays', linewidth=2, color="blue")
     plt.xlabel('Time Steps')
@@ -266,15 +283,38 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     plt.grid(True)
     plt.show()
 
-# Set the malicious behavior here: 'over_report', 'bad_mouth', or 'random'
-malicious_behavior_mode = 'over_report'  # Change this to 'over_report', 'bad_mouth', or 'random' as needed
-simulate_network(
-    num_guard_relays=30,
-    num_middle_relays=30,
-    num_exit_relays=30,
-    num_clients=1000,
-    malicious_client_fraction=0.70,
-    time_steps=200,
-    malicious_behavior=malicious_behavior_mode
-)
+# =========================
+# Simulation Configuration
+# =========================
 
+# Relay configuration
+RELAY_BW_MIN = 80    # Minimum actual bandwidth for a relay (in Mbps)
+RELAY_BW_MAX = 100   # Maximum actual bandwidth for a relay (in Mbps)
+
+# Network topology
+NUM_GUARD_RELAYS = 16
+NUM_MIDDLE_RELAYS = 16
+NUM_EXIT_RELAYS = 16
+
+# Client configuration
+NUM_CLIENTS = 200
+MALICIOUS_CLIENT_FRACTION = 0.4  # Fraction of clients that are malicious
+
+# Simulation runtime
+TIME_STEPS = 200
+MALICIOUS_BEHAVIOR = 'over_report'  # Options: 'over_report', 'bad_mouth', or 'random'
+
+# Target relay configuration:
+# The simulation will randomly select the specified number of guard and exit relays to target.
+NUM_TARGET_GUARD_RELAYS = 2
+NUM_TARGET_EXIT_RELAYS = 2
+
+simulate_network(
+    num_guard_relays=NUM_GUARD_RELAYS,
+    num_middle_relays=NUM_MIDDLE_RELAYS,
+    num_exit_relays=NUM_EXIT_RELAYS,
+    num_clients=NUM_CLIENTS,
+    malicious_client_fraction=MALICIOUS_CLIENT_FRACTION,
+    time_steps=TIME_STEPS,
+    malicious_behavior=MALICIOUS_BEHAVIOR
+)
