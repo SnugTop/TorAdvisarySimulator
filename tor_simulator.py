@@ -309,6 +309,7 @@ MALICIOUS_BEHAVIOR = 'over_report'  # Options: 'over_report', 'bad_mouth', or 'r
 NUM_TARGET_GUARD_RELAYS = 2
 NUM_TARGET_EXIT_RELAYS = 2
 
+random.seed(1)
 simulate_network(
     num_guard_relays=NUM_GUARD_RELAYS,
     num_middle_relays=NUM_MIDDLE_RELAYS,
