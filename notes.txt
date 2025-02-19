@@ -1,0 +1,15 @@
+Todo:
+
+Sanity Checks
+Graph reports and malicious reports on time steps
+Run a simulation if all weights are the same with no malicious clients
+Take target relay and give them 10 times the amount of bandwidth
+Only malicious clients report results flag
+Honest clients stop reporting after time step 100
+
+Be more sciencey:
+Realistic Bandwidth for each of them
+Realistic amount of relays (need more compute)
+
+Change old code:
+Adapt existing time series bandwidth code to yield a network
