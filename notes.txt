@@ -2,14 +2,32 @@ Todo:
 
 Sanity Checks
 Graph reports and malicious reports on time steps
--> Run a simulation if all weights are the same with no malicious clients
--> Take target relay and give them 10 times the amount of bandwidth
+x Run a simulation if all weights are the same with no malicious clients
+x Take target relay and give them 10 times the amount of bandwidth
 Only malicious clients report results flag
 -> Honest clients stop reporting after time step 100
+Play with probabilities
+-> Update graph to include all targeted relays
+Directly increase target relays weight to see how network responds
+At points throughout the simulation look at CDF of the weights - make a graph of weights CDF at every 20 time steps or so
+
 
 Be more sciencey:
 Realistic Bandwidth for each of them
-Realistic amount of relays (need more compute)
+Realistic amount of relays (need more compute?)
 
 Change old code:
 Adapt existing time series bandwidth code to yield a network
+
+Notes from messing with values:
+Cranking up the fraction of malicious and the percentage reported makes it go up
+Flatlining all weights same with no malicious clients makes sense
+Cranking up bandwidth makes sense
+
+Issues:
+Change dict to OrderedDict
+Need to track order of circuit (implement positionality)
+Insure relay isn't picked multiple times
+Only looking at last 10 on line 131 - probably need to play with that number and logic
+
+Probably just worthwhile to go through playing with levers in meetingx
