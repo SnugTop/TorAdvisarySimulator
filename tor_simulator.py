@@ -57,9 +57,9 @@ class Client:
         circuit = []
         for role in ['guard', 'middle', 'exit']:
             if role == 'guard':
-                possible_roles = ['guard', 'guard_exit']
+                possible_roles = ['guard']
             elif role == 'exit':
-                possible_roles = ['exit', 'guard_exit']
+                possible_roles = ['exit']
             else:
                 possible_roles = ['middle']
 
@@ -161,10 +161,9 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     relays = []
     relay_id = 0
     num_total_relays = num_guard_relays + num_middle_relays + num_exit_relays
-    num_guard_exit_relays = int(0.05 * num_total_relays)
-    roles = [('guard', num_guard_relays - num_guard_exit_relays),
+    roles = [('guard', num_guard_relays),
              ('middle', num_middle_relays),
-             ('exit', num_exit_relays - num_guard_exit_relays)]
+             ('exit', num_exit_relays)]
     global relay_dict
     relay_dict = {}
 
@@ -177,15 +176,8 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
             relay_dict[relay_id] = relay
             relay_id += 1
 
-    for _ in range(num_guard_exit_relays):
-        actual_bw = random.uniform(RELAY_BW_MIN, RELAY_BW_MAX)  # in Mbps
-        relay = Relay(relay_id=relay_id, actual_bandwidth=actual_bw, role='guard_exit')
-        relays.append(relay)
-        relay_dict[relay_id] = relay
-        relay_id += 1
-
-    guard_relays = [relay.id for relay in relays if relay.role in ['guard', 'guard_exit']]
-    exit_relays = [relay.id for relay in relays if relay.role in ['exit', 'guard_exit']]
+    guard_relays = [relay.id for relay in relays if relay.role in ['guard']]
+    exit_relays = [relay.id for relay in relays if relay.role in ['exit']]
     
     # Select target relays based on global configuration.
     # If more than one target is desired, we randomly sample the specified number.
