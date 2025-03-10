@@ -66,9 +66,11 @@ class Client:
                 possible_roles = ['middle']
 
             available_relays = {
-                relay_id: bw for relay_id, bw in authority.perceived_bandwidths.items()
+                relay_id: authority.perceived_bandwidths[relay_id][role] 
+                for relay_id in authority.perceived_bandwidths.keys()
                 if relay_dict[relay_id].role in possible_roles and relay_id not in selected_relay_ids
             }
+
 
             if not available_relays:
                 raise ValueError(f"No available {role} relays for circuit selection!")
@@ -96,13 +98,15 @@ class Client:
 
     def report_bandwidth(self, circuit, measured_bandwidth):
         """
-        Generates bandwidth reports for each relay in the circuit, potentially manipulating the reports if the client is malicious.
+        Generates bandwidth reports for each relay in the circuit, tracking their position.
         (All bandwidths in Mbps.)
         """
         reports = []
         max_bandwidth_in_circuit = max([relay.actual_bandwidth for relay in circuit])
         min_bandwidth_in_circuit = min([relay.actual_bandwidth for relay in circuit])
-        for relay in circuit:
+        roles = ['guard', 'middle', 'exit']  # Define order
+
+        for idx, relay in enumerate(circuit):
             if self.is_malicious and relay.id in self.target_relays:
                 if self.malicious_behavior == 'over_report':
                     reported_bw = 2 * max_bandwidth_in_circuit
@@ -114,8 +118,15 @@ class Client:
                     reported_bw = measured_bandwidth
             else:
                 reported_bw = measured_bandwidth
-            reports.append({'relay_id': relay.id, 'reported_bandwidth': reported_bw})
+
+            reports.append({
+                'relay_id': relay.id,
+                'reported_bandwidth': reported_bw,
+                'position': roles[idx]  # Track position in circuit
+            })
+
         return reports
+
 
 class BandwidthAuthority:
     """
@@ -123,34 +134,49 @@ class BandwidthAuthority:
     (All bandwidths are in Mbps.)
     """
     def __init__(self, relays):
-        self.relay_reports = {relay.id: [] for relay in relays}
-        self.perceived_bandwidths = {relay.id: relay.reported_bandwidth for relay in relays}
+        self.relay_reports = {relay.id: {'guard': [], 'middle': [], 'exit': []} for relay in relays}
+        self.perceived_bandwidths = {relay.id: {'guard': relay.reported_bandwidth, 'middle': relay.reported_bandwidth, 'exit': relay.reported_bandwidth} for relay in relays}
+
 
     def update_bandwidths(self, client_reports):
         """
         Updates the perceived bandwidths of relays based on the latest client reports.
+        Each relay has separate bandwidth tracking for its role (guard, middle, exit).
         """
         for report in client_reports:
             relay_id = report['relay_id']
             reported_bw = report['reported_bandwidth']
-            self.relay_reports[relay_id].append(reported_bw)
-            if len(self.relay_reports[relay_id]) > MAX_REPORT_HISTORY:
-                self.relay_reports[relay_id].pop(0)
+            position = report['position']  # Track relay role (guard/middle/exit)
 
-        for relay_id, reports in self.relay_reports.items():
-            if reports:
-                median_bw = median(reports)
-                self.perceived_bandwidths[relay_id] = median_bw
+            # Ensure separate tracking for each relay position
+            if relay_id not in self.relay_reports:
+                self.relay_reports[relay_id] = {'guard': [], 'middle': [], 'exit': []}
+
+            self.relay_reports[relay_id][position].append(reported_bw)
+
+            # Maintain rolling history
+            if len(self.relay_reports[relay_id][position]) > MAX_REPORT_HISTORY:
+                self.relay_reports[relay_id][position].pop(0)
+
+        # Update perceived bandwidths using the median for each position
+        for relay_id, role_reports in self.relay_reports.items():
+            for role in ['guard', 'middle', 'exit']:
+                if role_reports[role]:  # Ensure there are reports
+                    self.perceived_bandwidths[relay_id][role] = median(role_reports[role])  # Track separately
+
+
 
 def track_and_save_simulation_results(simulation_data, csv_file="simulation_results.csv"):
     """
     Saves the simulation results to a CSV file, creating the file if it doesn't exist.
+    Now includes separate median bandwidths for guard, middle, and exit relays.
     """
     file_exists = os.path.isfile(csv_file)
     fieldnames = [
         "num_clients", "num_guard_relays", "num_middle_relays", "num_exit_relays",
         "malicious_client_fraction", "time_steps", "malicious_behavior",
-        "percent_circuits_with_both_malicious_relays"
+        "percent_circuits_with_both_malicious_relays",
+        "median_guard_bandwidth", "median_middle_bandwidth", "median_exit_bandwidth"
     ]
 
     with open(csv_file, mode="a", newline="") as file:
@@ -158,6 +184,7 @@ def track_and_save_simulation_results(simulation_data, csv_file="simulation_resu
         if not file_exists:
             writer.writeheader()
         writer.writerow(simulation_data)
+
 
 def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_clients, malicious_client_fraction, time_steps, malicious_behavior='random'):
     """
@@ -230,7 +257,7 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
 
         authority.update_bandwidths(client_reports)
         for relay in relays:
-            bandwidth_over_time[relay.id].append(authority.perceived_bandwidths[relay.id])
+            bandwidth_over_time[relay.id].append(authority.perceived_bandwidths[relay.id][relay.role])
         # Record the current percentage of circuits with both targeted relays
         current_percent = (circuits_with_both_malicious_relays / total_circuits) * 100 if total_circuits > 0 else 0
         percentage_over_time.append(current_percent)
@@ -245,16 +272,22 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
         "malicious_client_fraction": malicious_client_fraction,
         "time_steps": time_steps,
         "malicious_behavior": malicious_behavior,
-        "percent_circuits_with_both_malicious_relays": percent_circuits_with_both_malicious_relays
-    }
+        "percent_circuits_with_both_malicious_relays": percent_circuits_with_both_malicious_relays,
+        "median_guard_bandwidth": median([bw['guard'] for bw in authority.perceived_bandwidths.values()]),
+        "median_middle_bandwidth": median([bw['middle'] for bw in authority.perceived_bandwidths.values()]),
+        "median_exit_bandwidth": median([bw['exit'] for bw in authority.perceived_bandwidths.values()])
+}
+
+
     track_and_save_simulation_results(simulation_data)
 
     plt.figure(figsize=(14, 8))
     # For plotting, we display the bandwidth history of the first targeted guard and exit relay.
     plt.plot(range(time_steps), [bandwidth_over_time[target_guard_relays[0]][t] for t in range(time_steps)],
-             label=f'Target Guard Relay {target_guard_relays[0]} (Mbps)', linewidth=2, color="red")
+         label=f'Target Guard Relay {target_guard_relays[0]} (Mbps)', linewidth=2, color="red")
     plt.plot(range(time_steps), [bandwidth_over_time[target_exit_relays[0]][t] for t in range(time_steps)],
-             label=f'Target Exit Relay {target_exit_relays[0]} (Mbps)', linewidth=2, color="orange")
+         label=f'Target Exit Relay {target_exit_relays[0]} (Mbps)', linewidth=2, color="orange")
+
 
     non_target_relays = [relay.id for relay in relays if relay.id not in target_relays]
     selected_non_target_relays = random.sample(non_target_relays, min(3, len(non_target_relays)))
