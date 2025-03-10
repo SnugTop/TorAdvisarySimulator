@@ -25,6 +25,7 @@ Flatlining all weights same with no malicious clients makes sense
 Cranking up bandwidth makes sense
 
 Issues:
+Remove gaurd_exit relays --> (DONE)
 Change dict to OrderedDict
 Need to track order of circuit (implement positionality)
 Insure relay isn't picked multiple times

@@ -98,3 +98,4 @@ num_clients,num_guard_relays,num_middle_relays,num_exit_relays,malicious_client_
 200,16,16,16,0.4,200,over_report,1.72
 200,16,16,16,0,200,over_report,1.5575
 200,16,16,16,0.4,200,over_report,1.81
+200,16,16,16,0.4,200,over_report,1.81
