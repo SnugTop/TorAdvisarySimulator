@@ -52,9 +52,11 @@ class Client:
 
     def select_circuit(self, authority, relay_dict):
         """
-        Selects a circuit consisting of a guard, middle, and exit relay based on perceived bandwidths.
+        Selects a circuit consisting of a guard, middle, and exit relay without duplicates.
         """
         circuit = []
+        selected_relay_ids = set()  # Track relays already chosen
+
         for role in ['guard', 'middle', 'exit']:
             if role == 'guard':
                 possible_roles = ['guard']
@@ -63,22 +65,26 @@ class Client:
             else:
                 possible_roles = ['middle']
 
-            total_bandwidth = sum(
-                bw for relay_id, bw in authority.perceived_bandwidths.items()
-                if relay_dict[relay_id].role in possible_roles
-            )
-            relay_probabilities = {
-                relay_id: bw / total_bandwidth for relay_id, bw in authority.perceived_bandwidths.items()
-                if relay_dict[relay_id].role in possible_roles
+            available_relays = {
+                relay_id: bw for relay_id, bw in authority.perceived_bandwidths.items()
+                if relay_dict[relay_id].role in possible_roles and relay_id not in selected_relay_ids
             }
+
+            if not available_relays:
+                raise ValueError(f"No available {role} relays for circuit selection!")
+
             relay_id = random.choices(
-                population=list(relay_probabilities.keys()),
-                weights=list(relay_probabilities.values()),
+                population=list(available_relays.keys()),
+                weights=list(available_relays.values()),
                 k=1
             )[0]
+
+            selected_relay_ids.add(relay_id)  # Mark relay as used
             relay = relay_dict[relay_id]
             circuit.append(relay)
+
         return circuit
+
 
     def measure_bandwidth(self, circuit):
         """
