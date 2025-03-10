@@ -28,7 +28,9 @@ Issues:
 Remove gaurd_exit relays --> (DONE)
 Change dict to OrderedDict
 Need to track order of circuit (implement positionality)
-Insure relay isn't picked multiple times
+Insure relay isn't picked multiple times --> (DONE)
 Only looking at last 10 on line 131 - probably need to play with that number and logic
+        #I do not think that a "while loop" is necessary since we are only adding one report at a time. 
+        #I pulled the value of 10 out and put it at the bottom as a variable that can be easily changed. 
 
 Probably just worthwhile to go through playing with levers in meetingx
