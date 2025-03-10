@@ -134,7 +134,7 @@ class BandwidthAuthority:
             relay_id = report['relay_id']
             reported_bw = report['reported_bandwidth']
             self.relay_reports[relay_id].append(reported_bw)
-            if len(self.relay_reports[relay_id]) > 10:
+            if len(self.relay_reports[relay_id]) > MAX_REPORT_HISTORY:
                 self.relay_reports[relay_id].pop(0)
 
         for relay_id, reports in self.relay_reports.items():
@@ -306,6 +306,9 @@ MALICIOUS_BEHAVIOR = 'over_report'  # Options: 'over_report', 'bad_mouth', or 'r
 # The simulation will randomly select the specified number of guard and exit relays to target.
 NUM_TARGET_GUARD_RELAYS = 2
 NUM_TARGET_EXIT_RELAYS = 2
+
+#Maximum number of historical reports to consider for median calculation
+MAX_REPORT_HISTORY = 10
 
 random.seed(1)
 simulate_network(
