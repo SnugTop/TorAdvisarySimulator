@@ -25,8 +25,9 @@ Flatlining all weights same with no malicious clients makes sense
 Cranking up bandwidth makes sense
 
 Issues:
+Graph all Targeted Realys -->(DONE)
 Remove gaurd_exit relays --> (DONE)
-Change dict to OrderedDict
+Change dict to OrderedDict-->(DONE)
 Need to track order of circuit (implement positionality)-->(DONE But Please review my commit for this to make sure everything looks okay.)
 Insure relay isn't picked multiple times --> (DONE)
 Only looking at last 10 on line 131 - probably need to play with that number and logic -->(Reviewed by Cameron. I did not see issues but please review for second opinion)
@@ -34,4 +35,4 @@ Only looking at last 10 on line 131 - probably need to play with that number and
         #I pulled the value of 10 out and put it at the bottom as a variable that can be easily changed. 
 
 
-Probably just worthwhile to go through playing with levers in meetingx
+Probably just worthwhile to go through playing with levers in meeting

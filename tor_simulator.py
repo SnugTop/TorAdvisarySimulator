@@ -251,19 +251,43 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
 
     track_and_save_simulation_results(simulation_data)
 
-    # Plot bandwidth history for target relays
     plt.figure(figsize=(14, 8))
-    plt.plot(range(time_steps), [bandwidth_over_time[target_guard_relays[0]][t] for t in range(time_steps)],
-             label=f'Target Guard Relay {target_guard_relays[0]} (Mbps)', linewidth=2, color="red")
-    plt.plot(range(time_steps), [bandwidth_over_time[target_exit_relays[0]][t] for t in range(time_steps)],
-             label=f'Target Exit Relay {target_exit_relays[0]} (Mbps)', linewidth=2, color="orange")
 
+    # Plot all targeted guard relays with bold solid lines
+    guard_colors = ['red', 'magenta', 'brown', 'darkred']  # Extend if needed
+    for i, relay_id in enumerate(target_guard_relays):
+        plt.plot(
+            range(time_steps),
+            [bandwidth_over_time[relay_id][t] for t in range(time_steps)],
+            label=f'Target Guard Relay {relay_id} (Mbps)',
+            linewidth=2,
+            color=guard_colors[i % len(guard_colors)]
+        )
+
+    # Plot all targeted exit relays with bold solid lines
+    exit_colors = ['orange', 'gold', 'coral', 'darkorange']  # Extend if needed
+    for i, relay_id in enumerate(target_exit_relays):
+        plt.plot(
+            range(time_steps),
+            [bandwidth_over_time[relay_id][t] for t in range(time_steps)],
+            label=f'Target Exit Relay {relay_id} (Mbps)',
+            linewidth=2,
+            color=exit_colors[i % len(exit_colors)]
+        )
+
+    # Plot a few non-targeted relays using a distinct style (dashed lines, gray)
     non_target_relays = [relay.id for relay in relays if relay.id not in target_relays]
     selected_non_target_relays = random.sample(non_target_relays, min(3, len(non_target_relays)))
-    colors = ['blue', 'green', 'purple']
     for idx, relay_id in enumerate(selected_non_target_relays):
-        relay_bandwidth = [bw for bw in bandwidth_over_time[relay_id]]
-        plt.plot(range(time_steps), relay_bandwidth, label=f'Relay {relay_id} (Mbps)', linewidth=1, color=colors[idx % len(colors)])
+        plt.plot(
+            range(time_steps),
+            [bandwidth_over_time[relay_id][t] for t in range(time_steps)],
+            label=f'Non-Targeted Relay {relay_id} (Mbps)',
+            linestyle='--',
+            linewidth=1,
+            color='gray',
+            alpha=0.7
+        )
 
     plt.xlabel('Time Steps')
     plt.ylabel('Perceived Bandwidth (Mbps)')
@@ -272,6 +296,8 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     plt.grid(True)
     plt.tight_layout()
     plt.show()
+
+
 
     # Plot percentage of circuits with both targeted relays over time
     plt.figure(figsize=(14, 8))
@@ -298,7 +324,7 @@ NUM_EXIT_RELAYS = 16
 
 # Client configuration
 NUM_CLIENTS = 200
-MALICIOUS_CLIENT_FRACTION = 0.4  # Fraction of clients that are malicious
+MALICIOUS_CLIENT_FRACTION = 0.25  # Fraction of clients that are malicious
 
 # Simulation runtime
 TIME_STEPS = 200
