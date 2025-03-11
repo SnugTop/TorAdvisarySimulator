@@ -105,6 +105,9 @@ class Client:
                 'position': roles[idx]  # Track position in circuit
             })
 
+            # Debug print: Report details for each relay
+            print(f"[Report Bandwidth] Relay ID {relay.id}, Position: {roles[idx]}, "
+              f"Reported BW: {reported_bw:.2f} Mbps, Measured BW: {measured_bandwidth:.2f} Mbps")
         return reports
 
 class BandwidthAuthority:
@@ -141,6 +144,11 @@ class BandwidthAuthority:
             for role in ['guard', 'middle', 'exit']:
                 if role_reports[role]:
                     self.perceived_bandwidths[relay_id][role] = median(role_reports[role])
+
+                    # Debug print: For a few relays, display updated median
+                    if relay_id < 3:  # For example, print for relay ids 0,1,2
+                        print(f"[Update Bandwidths] Relay ID {relay_id}, Role: {role}, "
+                          f"Median BW: {self.perceived_bandwidths[relay_id][role]:.2f} Mbps")
 
 def track_and_save_simulation_results(simulation_data, csv_file="simulation_results.csv"):
     """
@@ -233,6 +241,9 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
         current_percent = (circuits_with_both_malicious_relays / total_circuits) * 100 if total_circuits > 0 else 0
         percentage_over_time.append(current_percent)
 
+        # Debug: Print overall percentage at the current time step
+        print(f"[Time Step {t}] Percent circuits with both targeted relays: {current_percent:.2f}%")
+
     percent_circuits_with_both_malicious_relays = (circuits_with_both_malicious_relays / total_circuits) * 100 if total_circuits > 0 else 0
 
     simulation_data = OrderedDict([
@@ -324,7 +335,7 @@ NUM_EXIT_RELAYS = 16
 
 # Client configuration
 NUM_CLIENTS = 200
-MALICIOUS_CLIENT_FRACTION = 0.25  # Fraction of clients that are malicious
+MALICIOUS_CLIENT_FRACTION = 0.0  # Fraction of clients that are malicious
 
 # Simulation runtime
 TIME_STEPS = 200
