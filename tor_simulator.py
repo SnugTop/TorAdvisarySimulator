@@ -326,7 +326,7 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
 
     # Create individual plots for each relay
     # Uncomment the following code to plot individual relay bandwidths over
-    for relay_id in relay_dict.keys():
+    """for relay_id in relay_dict.keys():
         plt.figure(figsize=(10, 5))
         plt.plot(
             range(time_steps),
@@ -339,9 +339,9 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
         plt.title(f'Perceived Bandwidth Over Time - Relay {relay_id}')
         plt.legend()
         plt.grid(True)
-        plt.show()
+        plt.show()"""
 
-        
+
     # Plot the perceived bandwidth over time.
     plt.figure(figsize=(14, 8))
 
