@@ -41,15 +41,16 @@ class Client:
 
     def select_circuit(self, authority, relay_dict):
         """
-        Select a circuit consisting of three relays (guard, middle, exit) ensuring no duplicates.
-        The selection is weighted by the relay's perceived bandwidth.
+        Selects a circuit consisting of a guard, middle, and exit relay.
+        Malicious clients will only pick from their targeted relays (except for middle relays).
         """
-        circuit = []  # List to store the chosen relay objects.
-        selected_relay_ids = set()  # To keep track of already selected relays and avoid duplicates.
+        circuit = []
+        selected_relay_ids = set()  # Track relays already chosen
 
-        # Iterate over the roles required in a circuit.
         for role in ['guard', 'middle', 'exit']:
-            # Determine which relay roles are allowed for this circuit position.
+            available_relays = {}  # Initialize available_relays for this role
+            
+            # Determine the allowed roles for the current circuit position.
             if role == 'guard':
                 possible_roles = ['guard']
             elif role == 'exit':
@@ -57,30 +58,44 @@ class Client:
             else:
                 possible_roles = ['middle']
 
-            # Build a dictionary of available relays that match the role and haven't been selected yet.
-            # Their weights are taken from the authority's perceived bandwidth for that role.
-            available_relays = {
-                relay_id: authority.perceived_bandwidths[relay_id][role]
-                for relay_id in authority.perceived_bandwidths.keys()
-                if relay_dict[relay_id].role in possible_roles and relay_id not in selected_relay_ids
-            }
+            # Malicious clients select from targeted relays for guard/exit, but from all for middle.
+            if self.is_malicious:
+                if role == 'middle':  # For middle, choose from all available middle relays.
+                    available_relays = {
+                        relay_id: authority.perceived_bandwidths[relay_id][role]
+                        for relay_id in authority.perceived_bandwidths.keys()
+                        if relay_dict[relay_id].role in possible_roles and relay_id not in selected_relay_ids
+                    }
+                else:  # For guard and exit, choose only from targeted relays.
+                    available_relays = {
+                        relay_id: authority.perceived_bandwidths[relay_id][role]
+                        for relay_id in self.target_relays
+                        if relay_dict[relay_id].role in possible_roles and relay_id not in selected_relay_ids
+                    }
+            else:
+                # Honest clients choose from all relays based on perceived bandwidth.
+                available_relays = {
+                    relay_id: authority.perceived_bandwidths[relay_id][role]
+                    for relay_id in authority.perceived_bandwidths.keys()
+                    if relay_dict[relay_id].role in possible_roles and relay_id not in selected_relay_ids
+                }
 
-            # If no relay is available for this role, raise an error.
             if not available_relays:
                 raise ValueError(f"No available {role} relays for circuit selection!")
 
-            # Randomly select a relay from the available ones using the perceived bandwidth as weights.
+            # Select a relay using weighted random choice.
             relay_id = random.choices(
                 population=list(available_relays.keys()),
                 weights=list(available_relays.values()),
                 k=1
             )[0]
 
-            selected_relay_ids.add(relay_id)  # Mark this relay as used.
-            relay = relay_dict[relay_id]  # Retrieve the Relay object from the global dictionary.
-            circuit.append(relay)  # Add the relay to the circuit.
+            selected_relay_ids.add(relay_id)
+            circuit.append(relay_dict[relay_id])
 
-        return circuit  # Return the complete circuit as a list of three relays.
+        return circuit
+
+
 
     def measure_bandwidth(self, circuit):
         """
@@ -311,6 +326,23 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     # Plot the perceived bandwidth over time.
     plt.figure(figsize=(14, 8))
 
+    # Create individual plots for each relay
+    for relay_id in relay_dict.keys():
+        plt.figure(figsize=(10, 5))
+        plt.plot(
+            range(time_steps),
+            [bandwidth_over_time[relay_id][t] for t in range(time_steps)],
+            label=f'Relay {relay_id} (Mbps)',
+            linewidth=2
+        )
+        plt.xlabel('Time Steps')
+        plt.ylabel('Perceived Bandwidth (Mbps)')
+        plt.title(f'Perceived Bandwidth Over Time - Relay {relay_id}')
+        plt.legend()
+        plt.grid(True)
+        plt.show()
+
+
     # Plot targeted guard relays with bold, solid lines.
     guard_colors = ['red', 'magenta', 'brown', 'darkred']  # Colors for targeted guard relays.
     for i, relay_id in enumerate(target_guard_relays):
@@ -380,7 +412,7 @@ NUM_EXIT_RELAYS = 16
 
 # Client configuration: total number of clients and the fraction that are malicious.
 NUM_CLIENTS = 200
-MALICIOUS_CLIENT_FRACTION = 0.0  # Fraction of clients that behave maliciously.
+MALICIOUS_CLIENT_FRACTION = 0.25  # Fraction of clients that behave maliciously.
 OVER_REPORT = 2  # Factor for over-reporting bandwidth (used in malicious reports).
 
 # Simulation runtime and malicious behavior type.
