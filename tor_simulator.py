@@ -323,10 +323,9 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     # Save simulation results to a CSV file.
     track_and_save_simulation_results(simulation_data)
 
-    # Plot the perceived bandwidth over time.
-    plt.figure(figsize=(14, 8))
 
     # Create individual plots for each relay
+    # Uncomment the following code to plot individual relay bandwidths over
     for relay_id in relay_dict.keys():
         plt.figure(figsize=(10, 5))
         plt.plot(
@@ -342,6 +341,9 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
         plt.grid(True)
         plt.show()
 
+        
+    # Plot the perceived bandwidth over time.
+    plt.figure(figsize=(14, 8))
 
     # Plot targeted guard relays with bold, solid lines.
     guard_colors = ['red', 'magenta', 'brown', 'darkred']  # Colors for targeted guard relays.
@@ -412,7 +414,7 @@ NUM_EXIT_RELAYS = 16
 
 # Client configuration: total number of clients and the fraction that are malicious.
 NUM_CLIENTS = 200
-MALICIOUS_CLIENT_FRACTION = 0.25  # Fraction of clients that behave maliciously.
+MALICIOUS_CLIENT_FRACTION = 0.05  # Fraction of clients that behave maliciously.
 OVER_REPORT = 2  # Factor for over-reporting bandwidth (used in malicious reports).
 
 # Simulation runtime and malicious behavior type.
