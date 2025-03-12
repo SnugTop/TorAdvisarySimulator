@@ -1,12 +1,12 @@
-import random  # For generating random numbers, selections, and noise factors.
-import matplotlib.pyplot as plt  # For plotting simulation results (graphs and charts).
-from statistics import median  # For calculating the median, used to update perceived bandwidth.
-import csv  # To save simulation results in CSV format.
-import os  # For file system interactions (e.g., checking if a CSV file exists).
-from collections import OrderedDict  # To maintain insertion order when storing relays and reports.
+import random  
+import matplotlib.pyplot as plt  
+from statistics import median  
+import csv 
+import os 
+from collections import OrderedDict  
 
-# Global relay dictionary for easy lookup using OrderedDict.
-relay_dict = OrderedDict()  # Maps relay IDs to Relay objects, ensuring consistent ordering.
+
+relay_dict = OrderedDict()
 
 class Relay:
     """
@@ -414,7 +414,7 @@ NUM_EXIT_RELAYS = 16
 
 # Client configuration: total number of clients and the fraction that are malicious.
 NUM_CLIENTS = 200
-MALICIOUS_CLIENT_FRACTION = 0.05  # Fraction of clients that behave maliciously.
+MALICIOUS_CLIENT_FRACTION = 0.05  # Fraction of clients that behave maliciously. (.25 = 25%)
 OVER_REPORT = 2  # Factor for over-reporting bandwidth (used in malicious reports).
 
 # Simulation runtime and malicious behavior type.
@@ -429,7 +429,7 @@ NUM_TARGET_EXIT_RELAYS = 2
 MAX_REPORT_HISTORY = 10
 
 # Set a random seed for reproducibility.
-random.seed(1)
+#random.seed(1)
 
 # Run the network simulation with the configured parameters.
 simulate_network(
