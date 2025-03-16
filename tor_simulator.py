@@ -414,7 +414,7 @@ NUM_EXIT_RELAYS = 16
 
 # Client configuration: total number of clients and the fraction that are malicious.
 NUM_CLIENTS = 200
-MALICIOUS_CLIENT_FRACTION = 0.05  # Fraction of clients that behave maliciously. (.25 = 25%)
+MALICIOUS_CLIENT_FRACTION = 0.08  # Fraction of clients that behave maliciously. (.25 = 25%)
 OVER_REPORT = 2  # Factor for over-reporting bandwidth (used in malicious reports).
 
 # Simulation runtime and malicious behavior type.
