@@ -1,10 +1,9 @@
-import random  
+import random   
 import matplotlib.pyplot as plt  
-from statistics import median  
+from statistics import median, mean, stdev  
 import csv 
 import os 
 from collections import OrderedDict  
-
 
 relay_dict = OrderedDict()
 
@@ -94,8 +93,6 @@ class Client:
             circuit.append(relay_dict[relay_id])
 
         return circuit
-
-
 
     def measure_bandwidth(self, circuit):
         """
@@ -271,6 +268,9 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     # Dictionary to track how perceived bandwidth changes over time for each relay.
     bandwidth_over_time = OrderedDict((relay.id, []) for relay in relays)
 
+    # NEW: Dictionary to count total reports per relay.
+    report_counts = {relay.id: 0 for relay in relays}
+
     total_circuits = 0  # Counter for total circuits formed.
     circuits_with_both_malicious_relays = 0  # Count circuits that include both a targeted guard and exit relay.
     percentage_over_time = []  # List to track the percentage over time.
@@ -290,6 +290,10 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
                any(r in circuit_relay_ids for r in target_exit_relays):
                 circuits_with_both_malicious_relays += 1
 
+            # NEW: Count reports for each relay.
+            for report in reports:
+                report_counts[report['relay_id']] += 1
+
         # Update the authority's perceived bandwidths based on the new reports.
         authority.update_bandwidths(client_reports)
         # Record the perceived bandwidth over time for each relay, based on its actual role.
@@ -304,6 +308,20 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
 
     # Final calculation of the percentage of circuits with both targeted relays.
     percent_circuits_with_both_malicious_relays = (circuits_with_both_malicious_relays / total_circuits) * 100 if total_circuits > 0 else 0
+
+    # NEW: Compute average number of reports per time step for each relay.
+    per_relay_avg = {relay_id: count / time_steps for relay_id, count in report_counts.items()}
+    overall_avg = mean(per_relay_avg.values())
+    overall_std = stdev(per_relay_avg.values()) if len(per_relay_avg) > 1 else 0
+    # Estimate new window size based on a 50 time-step window.
+    dynamic_window_size = 50 * overall_avg
+
+    print("\n=== Report Counts Per Relay ===")
+    for relay_id, avg in per_relay_avg.items():
+        print(f"Relay {relay_id}: {avg:.2f} reports per time step")
+    print(f"\nOverall average reports per time step: {overall_avg:.2f}")
+    print(f"Standard deviation: {overall_std:.2f}")
+    print(f"Suggested dynamic window size (50 time steps * avg reports): {dynamic_window_size:.2f}\n")
 
     # Prepare simulation results data to be saved.
     simulation_data = OrderedDict([
@@ -323,7 +341,6 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
     # Save simulation results to a CSV file.
     track_and_save_simulation_results(simulation_data)
 
-
     # Create individual plots for each relay
     # Uncomment the following code to plot individual relay bandwidths over
     """for relay_id in relay_dict.keys():
@@ -340,7 +357,6 @@ def simulate_network(num_guard_relays, num_middle_relays, num_exit_relays, num_c
         plt.legend()
         plt.grid(True)
         plt.show()"""
-
 
     # Plot the perceived bandwidth over time.
     plt.figure(figsize=(14, 8))
