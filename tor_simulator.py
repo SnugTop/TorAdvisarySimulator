@@ -181,7 +181,7 @@ class BandwidthAuthority:
             for role in ['guard', 'middle', 'exit']:
                 if role_reports[role]:
                     # Use the median to update the perceived bandwidth (robust to outliers).
-                    self.perceived_bandwidths[relay_id][role] = median(role_reports[role])
+                    self.perceived_bandwidths[relay_id][role] = max(role_reports[role]) #change to max for sanity check
                     
                     # Debug print: Display the median for a few relays (IDs 0, 1, 2).
                     if relay_id < 3:
@@ -430,7 +430,7 @@ NUM_EXIT_RELAYS = 16
 
 # Client configuration: total number of clients and the fraction that are malicious.
 NUM_CLIENTS = 200
-MALICIOUS_CLIENT_FRACTION = 0.08  # Fraction of clients that behave maliciously. (.25 = 25%)
+MALICIOUS_CLIENT_FRACTION = 0.05  # Fraction of clients that behave maliciously. (.25 = 25%)
 OVER_REPORT = 2  # Factor for over-reporting bandwidth (used in malicious reports).
 
 # Simulation runtime and malicious behavior type.
@@ -442,7 +442,7 @@ NUM_TARGET_GUARD_RELAYS = 2
 NUM_TARGET_EXIT_RELAYS = 2
 
 # Maximum number of historical reports to consider when calculating the median.
-MAX_REPORT_HISTORY = 10
+MAX_REPORT_HISTORY = 50
 
 # Set a random seed for reproducibility.
 #random.seed(1)
