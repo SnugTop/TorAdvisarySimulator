@@ -181,7 +181,7 @@ class BandwidthAuthority:
             for role in ['guard', 'middle', 'exit']:
                 if role_reports[role]:
                     # Use the median to update the perceived bandwidth (robust to outliers).
-                    self.perceived_bandwidths[relay_id][role] = max(role_reports[role]) #change to max for sanity check
+                    self.perceived_bandwidths[relay_id][role] = median(role_reports[role]) #change to max for sanity check
                     
                     # Debug print: Display the median for a few relays (IDs 0, 1, 2).
                     if relay_id < 3:
